@@ -15,7 +15,9 @@ import {
   Building2,
   Info,
   X,
-  FileIcon
+  FileIcon,
+  Play,
+  Pause
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
@@ -32,10 +34,12 @@ const ReportIssue = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isRecording, setIsRecording] = useState(false);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const audioRefs = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,6 +205,34 @@ const ReportIssue = () => {
       stopRecording();
     } else {
       startRecording();
+    }
+  };
+
+  const toggleAudioPlayback = (attachmentId: string, audioUrl: string) => {
+    let audio = audioRefs.current.get(attachmentId);
+    
+    if (!audio) {
+      audio = new Audio(audioUrl);
+      audio.onended = () => setPlayingAudioId(null);
+      audioRefs.current.set(attachmentId, audio);
+    }
+
+    if (playingAudioId === attachmentId) {
+      audio.pause();
+      audio.currentTime = 0;
+      setPlayingAudioId(null);
+    } else {
+      // Stop any currently playing audio
+      if (playingAudioId) {
+        const currentAudio = audioRefs.current.get(playingAudioId);
+        if (currentAudio) {
+          currentAudio.pause();
+          currentAudio.currentTime = 0;
+        }
+      }
+      
+      audio.play();
+      setPlayingAudioId(attachmentId);
     }
   };
 
@@ -459,9 +491,19 @@ const ReportIssue = () => {
                                 className="h-12 w-12 object-cover rounded"
                               />
                             ) : attachment.type.startsWith('audio/') ? (
-                              <div className="h-12 w-12 flex items-center justify-center bg-muted rounded">
-                                <Mic className="h-6 w-6 text-muted-foreground" />
-                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-12 w-12 rounded-full"
+                                onClick={() => toggleAudioPlayback(attachment.id, attachment.url)}
+                              >
+                                {playingAudioId === attachment.id ? (
+                                  <Pause className="h-5 w-5" />
+                                ) : (
+                                  <Play className="h-5 w-5" />
+                                )}
+                              </Button>
                             ) : (
                               <div className="h-12 w-12 flex items-center justify-center bg-muted rounded">
                                 <FileIcon className="h-6 w-6 text-muted-foreground" />
@@ -472,6 +514,7 @@ const ReportIssue = () => {
                                 {attachment.name}
                               </p>
                               <p className="text-xs text-muted-foreground">
+                                {attachment.type.startsWith('audio/') ? 'Voice Note • ' : ''}
                                 {(attachment.file.size / 1024).toFixed(1)} KB
                               </p>
                             </div>
