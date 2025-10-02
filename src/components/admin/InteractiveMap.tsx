@@ -12,33 +12,36 @@ delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png'
 });
-
 interface InteractiveMapProps {
   reports?: Report[];
 }
-
-const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
+const InteractiveMap = ({
+  reports = mockReports
+}: InteractiveMapProps) => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<Report | null>(null);
-
   const getMarkerColor = (priority: string) => {
     switch (priority) {
       case 'Urgent':
-        return '#dc2626'; // red
+        return '#dc2626';
+      // red
       case 'High':
-        return '#ea580c'; // orange
+        return '#ea580c';
+      // orange
       case 'Medium':
-        return '#2563eb'; // blue
+        return '#2563eb';
+      // blue
       case 'Low':
-        return '#16a34a'; // green
+        return '#16a34a';
+      // green
       default:
-        return '#6b7280'; // gray
+        return '#6b7280';
+      // gray
     }
   };
-
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'Resolved':
@@ -51,7 +54,6 @@ const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
         return 'bg-muted';
     }
   };
-
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'Urgent':
@@ -66,7 +68,6 @@ const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
         return 'text-muted-foreground';
     }
   };
-
   useEffect(() => {
     if (!mapContainer.current || !reports.length) return;
 
@@ -83,7 +84,7 @@ const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
     }).addTo(map.current);
 
     // Add markers for each issue
-    reports.forEach((report) => {
+    reports.forEach(report => {
       if (map.current) {
         // Create custom marker icon
         const markerIcon = L.divIcon({
@@ -105,14 +106,13 @@ const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
           iconSize: [20, 20],
           iconAnchor: [10, 10]
         });
-
-        const marker = L.marker([report.lat, report.lng], { icon: markerIcon })
-          .addTo(map.current)
-          .on('click', () => {
-            setSelectedIssue(report);
-            // Pan to the marker when clicked
-            map.current?.setView([report.lat, report.lng], 12);
-          });
+        const marker = L.marker([report.lat, report.lng], {
+          icon: markerIcon
+        }).addTo(map.current).on('click', () => {
+          setSelectedIssue(report);
+          // Pan to the marker when clicked
+          map.current?.setView([report.lat, report.lng], 12);
+        });
       }
     });
 
@@ -123,30 +123,20 @@ const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
       }
     };
   }, [reports]);
-
-  return (
-    <div className="relative">
-      <div 
-        ref={mapContainer} 
-        className="w-full h-96 rounded-lg border"
-        style={{ minHeight: '400px' }}
-      />
+  return <div className="relative">
+      <div ref={mapContainer} className="w-full h-96 rounded-lg border" style={{
+      minHeight: '400px'
+    }} />
       
       {/* Issue Detail Card Overlay */}
-      {selectedIssue && (
-        <div className="absolute top-4 right-4 z-[1000]">
+      {selectedIssue && <div className="absolute top-4 right-4 z-[1000]">
           <Card className="w-80 shadow-lg">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
                 <CardTitle className="text-base font-semibold pr-2">
                   {selectedIssue.title}
                 </CardTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0"
-                  onClick={() => setSelectedIssue(null)}
-                >
+                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setSelectedIssue(null)}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -191,19 +181,12 @@ const InteractiveMap = ({ reports = mockReports }: InteractiveMapProps) => {
 
               {/* Actions */}
               <div className="flex gap-2 pt-2">
-                <Button size="sm" className="bg-civic-blue hover:bg-civic-blue-dark text-xs">
-                  View Details
-                </Button>
-                <Button variant="outline" size="sm" className="text-xs">
-                  Update Status
-                </Button>
+                
+                
               </div>
             </CardContent>
           </Card>
-        </div>
-      )}
-    </div>
-  );
+        </div>}
+    </div>;
 };
-
 export default InteractiveMap;
