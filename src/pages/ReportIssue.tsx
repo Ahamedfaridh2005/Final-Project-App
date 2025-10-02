@@ -31,8 +31,11 @@ const ReportIssue = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,6 +124,84 @@ const ReportIssue = () => {
       title: "Attachment Removed",
       description: "File removed from attachments.",
     });
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const id = Math.random().toString(36).substr(2, 9);
+        const url = URL.createObjectURL(audioBlob);
+        
+        // Create a File object from the blob
+        const file = new File([audioBlob], `voice-note-${Date.now()}.webm`, { type: 'audio/webm' });
+        
+        const newAttachment: Attachment = {
+          id,
+          name: file.name,
+          type: file.type,
+          url,
+          file
+        };
+
+        setAttachments([...attachments, newAttachment]);
+        
+        toast({
+          title: "Voice Note Recorded",
+          description: "Audio attached successfully.",
+        });
+
+        // Stop all tracks
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      
+      toast({
+        title: "Recording Started",
+        description: "Speak now to record your voice note.",
+      });
+    } catch (error) {
+      console.error('Error accessing microphone:', error);
+      toast({
+        title: "Microphone Access Denied",
+        description: "Please allow microphone access to record voice notes.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      
+      toast({
+        title: "Recording Stopped",
+        description: "Processing your voice note...",
+      });
+    }
+  };
+
+  const handleVoiceNote = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
   };
 
   const handleLocationDetection = () => {
@@ -348,11 +429,14 @@ const ReportIssue = () => {
                     
                     <Button 
                       type="button" 
-                      variant="outline" 
+                      variant={isRecording ? "destructive" : "outline"}
                       className="h-20 flex-col gap-2"
+                      onClick={handleVoiceNote}
                     >
-                      <Mic className="h-6 w-6" />
-                      <span className="text-sm">Voice Note</span>
+                      <Mic className={`h-6 w-6 ${isRecording ? 'animate-pulse' : ''}`} />
+                      <span className="text-sm">
+                        {isRecording ? 'Stop Recording' : 'Voice Note'}
+                      </span>
                     </Button>
                   </div>
 
@@ -374,6 +458,10 @@ const ReportIssue = () => {
                                 alt={attachment.name}
                                 className="h-12 w-12 object-cover rounded"
                               />
+                            ) : attachment.type.startsWith('audio/') ? (
+                              <div className="h-12 w-12 flex items-center justify-center bg-muted rounded">
+                                <Mic className="h-6 w-6 text-muted-foreground" />
+                              </div>
                             ) : (
                               <div className="h-12 w-12 flex items-center justify-center bg-muted rounded">
                                 <FileIcon className="h-6 w-6 text-muted-foreground" />
