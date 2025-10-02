@@ -4,10 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useNavigate } from "react-router-dom";
-import { Plus, Clock, CheckCircle, MapPin, Calendar, Building2, User, LogOut, Map, FileText, Camera, Upload } from "lucide-react";
+import { Plus, Clock, CheckCircle, MapPin, Calendar, Building2, User, LogOut, Map, FileText, Camera, Upload, Trophy } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { mockReports } from "@/data/mockReports";
+import { Leaderboard } from "@/components/Leaderboard";
 const UserDashboard = () => {
   const navigate = useNavigate();
   const {
@@ -190,7 +191,10 @@ const UserDashboard = () => {
               <FileText className="h-4 w-4" />
               My Reports
             </TabsTrigger>
-            
+            <TabsTrigger value="leaderboard" className="flex items-center gap-2">
+              <Trophy className="h-4 w-4" />
+              Leaderboard
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="reports">
@@ -252,6 +256,10 @@ const UserDashboard = () => {
                   </CardContent>
                 </Card>)}
             </div>
+          </TabsContent>
+
+          <TabsContent value="leaderboard">
+            <Leaderboard />
           </TabsContent>
 
           <TabsContent value="map">
