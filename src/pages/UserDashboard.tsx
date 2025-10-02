@@ -10,8 +10,13 @@ import { useToast } from "@/hooks/use-toast";
 import { mockReports } from "@/data/mockReports";
 const UserDashboard = () => {
   const navigate = useNavigate();
-  const { toast } = useToast();
-  const [completionDialog, setCompletionDialog] = useState<{ open: boolean; reportId: string | null }>({
+  const {
+    toast
+  } = useToast();
+  const [completionDialog, setCompletionDialog] = useState<{
+    open: boolean;
+    reportId: string | null;
+  }>({
     open: false,
     reportId: null
   });
@@ -40,25 +45,25 @@ const UserDashboard = () => {
         return <Clock className="h-4 w-4" />;
     }
   };
-
   const handleCompleteIssue = (reportId: string) => {
-    setCompletionDialog({ open: true, reportId });
+    setCompletionDialog({
+      open: true,
+      reportId
+    });
   };
-
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setUploadedFile(file);
     }
   };
-
   const handleTakePhoto = () => {
     // Create file input for camera
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
     input.capture = 'environment';
-    input.onchange = (e) => {
+    input.onchange = e => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (file) {
         setUploadedFile(file);
@@ -66,13 +71,12 @@ const UserDashboard = () => {
     };
     input.click();
   };
-
   const submitCompletion = () => {
     if (!uploadedFile) {
       toast({
         title: "Upload Required",
         description: "Please upload proof of completion before submitting.",
-        variant: "destructive",
+        variant: "destructive"
       });
       return;
     }
@@ -80,10 +84,12 @@ const UserDashboard = () => {
     // Simulate completion submission
     toast({
       title: "Issue Completed! 🎉",
-      description: "You've earned 10 reward points for completing this issue.",
+      description: "You've earned 10 reward points for completing this issue."
     });
-
-    setCompletionDialog({ open: false, reportId: null });
+    setCompletionDialog({
+      open: false,
+      reportId: null
+    });
     setUploadedFile(null);
   };
   const stats = {
@@ -189,8 +195,9 @@ const UserDashboard = () => {
 
           <TabsContent value="reports">
             <div className="space-y-4">
-              {reports.map((report, index) => 
-                <Card key={report.id} className="shadow-card bg-card/50 hover-scale animate-fade-in" style={{ animationDelay: `${index * 0.1}s` }}>
+              {reports.map((report, index) => <Card key={report.id} className="shadow-card bg-card/50 hover-scale animate-fade-in" style={{
+              animationDelay: `${index * 0.1}s`
+            }}>
                   <CardContent className="p-6">
                     <div className="space-y-4">
                       {/* Header with title and report ID */}
@@ -233,30 +240,17 @@ const UserDashboard = () => {
 
                       {/* Action buttons */}
                       <div className="flex items-center gap-3 pt-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="flex items-center gap-2"
-                          onClick={() => setSelectedReport(report)}
-                        >
+                        <Button variant="outline" size="sm" className="flex items-center gap-2" onClick={() => setSelectedReport(report)}>
                           👁️ View Details
                         </Button>
-                        <Button variant="outline" size="sm" className="flex items-center gap-2">
-                          💬 Add Comment
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="flex items-center gap-2"
-                          onClick={() => handleCompleteIssue(report.reportId)}
-                        >
+                        
+                        <Button variant="outline" size="sm" className="flex items-center gap-2" onClick={() => handleCompleteIssue(report.reportId)}>
                           ✅ Complete Issue
                         </Button>
                       </div>
                     </div>
                   </CardContent>
-                </Card>
-              )}
+                </Card>)}
             </div>
           </TabsContent>
 
@@ -282,14 +276,13 @@ const UserDashboard = () => {
       </div>
 
       {/* View Details Dialog */}
-      <Dialog open={!!selectedReport} onOpenChange={(open) => !open && setSelectedReport(null)}>
+      <Dialog open={!!selectedReport} onOpenChange={open => !open && setSelectedReport(null)}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle className="text-foreground">Report Details</DialogTitle>
           </DialogHeader>
           
-          {selectedReport && (
-            <div className="space-y-4">
+          {selectedReport && <div className="space-y-4">
               {/* Report ID and Status */}
               <div className="flex items-center justify-between pb-4 border-b">
                 <div>
@@ -359,13 +352,15 @@ const UserDashboard = () => {
                   <p className="text-foreground">{selectedReport.reporter}</p>
                 </div>
               </div>
-            </div>
-          )}
+            </div>}
         </DialogContent>
       </Dialog>
 
       {/* Completion Dialog */}
-      <Dialog open={completionDialog.open} onOpenChange={(open) => setCompletionDialog({ open, reportId: null })}>
+      <Dialog open={completionDialog.open} onOpenChange={open => setCompletionDialog({
+      open,
+      reportId: null
+    })}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle className="text-foreground">Upload Completion Proof *</DialogTitle>
@@ -374,40 +369,24 @@ const UserDashboard = () => {
           <div className="space-y-6">
             {/* Upload Options */}
             <div className="grid grid-cols-2 gap-4">
-              <Button
-                variant="outline"
-                className="h-24 flex-col gap-2 border-dashed"
-                onClick={handleTakePhoto}
-              >
+              <Button variant="outline" className="h-24 flex-col gap-2 border-dashed" onClick={handleTakePhoto}>
                 <Camera className="h-8 w-8 text-muted-foreground" />
                 <span className="text-sm">Take Photo</span>
               </Button>
               
               <div className="relative">
-                <Button
-                  variant="outline"
-                  className="h-24 w-full flex-col gap-2 border-dashed"
-                  onClick={() => document.getElementById('file-upload')?.click()}
-                >
+                <Button variant="outline" className="h-24 w-full flex-col gap-2 border-dashed" onClick={() => document.getElementById('file-upload')?.click()}>
                   <Upload className="h-8 w-8 text-muted-foreground" />
                   <span className="text-sm">Upload File</span>
                 </Button>
-                <input
-                  id="file-upload"
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                />
+                <input id="file-upload" type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
               </div>
             </div>
 
             {/* File Preview */}
-            {uploadedFile && (
-              <div className="p-3 bg-muted rounded-lg">
+            {uploadedFile && <div className="p-3 bg-muted rounded-lg">
                 <p className="text-sm text-foreground">Selected: {uploadedFile.name}</p>
-              </div>
-            )}
+              </div>}
 
             {/* Description */}
             <p className="text-sm text-muted-foreground">
@@ -425,17 +404,13 @@ const UserDashboard = () => {
 
             {/* Action Buttons */}
             <div className="flex gap-3">
-              <Button 
-                variant="outline" 
-                className="flex-1"
-                onClick={() => setCompletionDialog({ open: false, reportId: null })}
-              >
+              <Button variant="outline" className="flex-1" onClick={() => setCompletionDialog({
+              open: false,
+              reportId: null
+            })}>
                 Cancel
               </Button>
-              <Button 
-                className="flex-1 bg-civic-blue hover:bg-civic-blue-dark"
-                onClick={submitCompletion}
-              >
+              <Button className="flex-1 bg-civic-blue hover:bg-civic-blue-dark" onClick={submitCompletion}>
                 Submit Completion
               </Button>
             </div>
