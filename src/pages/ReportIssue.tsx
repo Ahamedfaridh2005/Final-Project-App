@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,13 +13,26 @@ import {
   MapPin, 
   ArrowLeft, 
   Building2,
-  Info
+  Info,
+  X,
+  FileIcon
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+
+type Attachment = {
+  id: string;
+  name: string;
+  type: string;
+  url: string;
+  file: File;
+};
 
 const ReportIssue = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +47,80 @@ const ReportIssue = () => {
       });
       navigate('/dashboard');
     }, 2000);
+  };
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    const newAttachments: Attachment[] = [];
+    
+    Array.from(files).forEach((file) => {
+      const id = Math.random().toString(36).substr(2, 9);
+      const url = URL.createObjectURL(file);
+      
+      newAttachments.push({
+        id,
+        name: file.name,
+        type: file.type,
+        url,
+        file
+      });
+    });
+
+    setAttachments([...attachments, ...newAttachments]);
+    
+    toast({
+      title: "Files Uploaded",
+      description: `${newAttachments.length} file(s) attached successfully.`,
+    });
+
+    // Reset input
+    if (event.target) {
+      event.target.value = '';
+    }
+  };
+
+  const handleCameraCapture = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    const file = files[0];
+    const id = Math.random().toString(36).substr(2, 9);
+    const url = URL.createObjectURL(file);
+    
+    const newAttachment: Attachment = {
+      id,
+      name: file.name,
+      type: file.type,
+      url,
+      file
+    };
+
+    setAttachments([...attachments, newAttachment]);
+    
+    toast({
+      title: "Photo Captured",
+      description: "Photo attached successfully.",
+    });
+
+    // Reset input
+    if (event.target) {
+      event.target.value = '';
+    }
+  };
+
+  const removeAttachment = (id: string) => {
+    const attachment = attachments.find(a => a.id === id);
+    if (attachment) {
+      URL.revokeObjectURL(attachment.url);
+    }
+    setAttachments(attachments.filter(a => a.id !== id));
+    
+    toast({
+      title: "Attachment Removed",
+      description: "File removed from attachments.",
+    });
   };
 
   const handleLocationDetection = () => {
@@ -223,19 +310,37 @@ const ReportIssue = () => {
                 <div className="space-y-3">
                   <Label>Attachments</Label>
                   <div className="grid grid-cols-3 gap-3">
+                    <input
+                      ref={cameraInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleCameraCapture}
+                      className="hidden"
+                    />
                     <Button 
                       type="button" 
                       variant="outline" 
                       className="h-20 flex-col gap-2"
+                      onClick={() => cameraInputRef.current?.click()}
                     >
                       <Camera className="h-6 w-6" />
                       <span className="text-sm">Take Photo</span>
                     </Button>
                     
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/*,application/pdf,.doc,.docx"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
                     <Button 
                       type="button" 
                       variant="outline" 
                       className="h-20 flex-col gap-2"
+                      onClick={() => fileInputRef.current?.click()}
                     >
                       <Upload className="h-6 w-6" />
                       <span className="text-sm">Upload File</span>
@@ -250,6 +355,51 @@ const ReportIssue = () => {
                       <span className="text-sm">Voice Note</span>
                     </Button>
                   </div>
+
+                  {/* Display attached files */}
+                  {attachments.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                      <Label className="text-sm text-muted-foreground">
+                        Attached Files ({attachments.length})
+                      </Label>
+                      <div className="grid grid-cols-1 gap-2">
+                        {attachments.map((attachment) => (
+                          <div 
+                            key={attachment.id}
+                            className="flex items-center gap-3 p-3 border rounded-lg bg-card"
+                          >
+                            {attachment.type.startsWith('image/') ? (
+                              <img 
+                                src={attachment.url} 
+                                alt={attachment.name}
+                                className="h-12 w-12 object-cover rounded"
+                              />
+                            ) : (
+                              <div className="h-12 w-12 flex items-center justify-center bg-muted rounded">
+                                <FileIcon className="h-6 w-6 text-muted-foreground" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">
+                                {attachment.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {(attachment.file.size / 1024).toFixed(1)} KB
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeAttachment(attachment.id)}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <Button 
