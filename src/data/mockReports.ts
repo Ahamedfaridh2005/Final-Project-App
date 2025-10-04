@@ -12,6 +12,8 @@ export interface Report {
   reporter: string;
   lat: number;
   lng: number;
+  imageUrl?: string | null;
+  attachments?: { name: string; type: string; url: string }[];
 }
 
 export const mockReports: Report[] = [

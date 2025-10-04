@@ -71,3 +71,51 @@ Yes, you can!
 To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
 
 Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+
+## Backend / Data Persistence
+
+This app supports a Supabase backend for permanent storage. Reports are synced from/to Supabase when credentials are provided.
+
+### 1) Create Supabase project and set env
+
+Create a project at https://supabase.com and copy your Project URL and anon key.
+
+Add these to your `.env.local` (create if missing):
+
+```
+VITE_SUPABASE_URL=your-project-url
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+### 2) Create tables and storage
+
+Run this SQL in Supabase SQL editor:
+
+```
+create table if not exists public.issues (
+  id bigserial primary key,
+  report_id text not null,
+  title text not null,
+  description text not null,
+  category text not null,
+  department text not null,
+  priority text not null,
+  status text not null default 'Pending',
+  reporter text,
+  location text,
+  lat double precision not null,
+  lng double precision not null,
+  image_url text,
+  created_at timestamp with time zone default now()
+);
+
+create index if not exists issues_created_at_idx on public.issues(created_at desc);
+```
+
+Create a storage bucket named `attachments` and mark it public.
+
+### 3) Development
+
+- On report submit, images are uploaded to `attachments/` and the report is inserted into `public.issues`.
+- Admin dashboard "Live Issue Map" renders all reports from the DB with pins.
+- If Supabase is not configured, the app falls back to local storage with seeded mock data.

@@ -60,44 +60,7 @@ const CommunityMetrics = () => {
         </CardContent>
       </Card>
 
-      {/* Live Issue Map */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Live Issue Map</CardTitle>
-          <p className="text-muted-foreground text-sm">
-            Explore reported civic issues in your area. Click on any marker to view detailed information about the issue.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center gap-4 text-sm">
-              <span className="text-orange-600">🔶 Interactive Issue Tracker</span>
-            </div>
-            <InteractiveMap reports={mockReports} />
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <div className="flex items-center gap-4">
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 bg-red-500 rounded-full"></span>
-                  Urgent
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
-                  High Priority
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
-                  Medium Priority
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                  Low Priority
-                </span>
-              </div>
-              <span>📊 Leaflet | © OpenStreetMap</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      
 
       {/* Community Testimonials */}
       <Card>

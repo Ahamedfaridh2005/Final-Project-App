@@ -9,9 +9,12 @@ import DashboardOverview from "@/components/admin/DashboardOverview";
 import ReportsSection from "@/components/admin/ReportsSection";
 import DepartmentsSection from "@/components/admin/DepartmentsSection";
 import CommunityMetrics from "@/components/admin/CommunityMetrics";
+import InteractiveMap from "@/components/admin/InteractiveMap";
+import { useReports } from "@/hooks/useReports";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
+  const { reports } = useReports();
   const [activeTab, setActiveTab] = useState("dashboard");
 
   return (
@@ -78,6 +81,14 @@ const AdminDashboard = () => {
             <div className="space-y-8">
               <DashboardOverview />
               <CommunityMetrics />
+              <Card className="shadow-card">
+                <CardHeader>
+                  <CardTitle>Live Issue Map</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <InteractiveMap reports={reports} />
+                </CardContent>
+              </Card>
             </div>
           </TabsContent>
 

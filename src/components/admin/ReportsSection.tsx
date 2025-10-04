@@ -1,47 +1,25 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, Filter } from "lucide-react";
+import { useReports } from "@/hooks/useReports";
 
 const ReportsSection = () => {
   const [searchQuery, setSearchQuery] = useState("");
+  const { reports } = useReports();
 
-  const reports = [
-    {
-      id: "#xj3s",
-      title: "Large pothole on Main Street",
-      location: "Main St & 5th Ave",
-      reporter: "Sarah Johnson",
-      assignedTo: "John Smith",
-      department: "Public Works",
-      completion: "1/8/2024",
-      status: "In Progress",
-      priority: "High"
-    },
-    {
-      id: "#kl8m",
-      title: "Broken streetlight in park", 
-      location: "Central Park, North Path",
-      reporter: "David Chen",
-      assignedTo: "Mike Rodriguez", 
-      department: "Parks & Recreation",
-      completion: "1/8/2024",
-      status: "Resolved",
-      priority: "Medium"
-    },
-    {
-      id: "#p9q1",
-      title: "Overflowing trash bin",
-      location: "Pine Street Bus Stop",
-      reporter: "Emily Thompson",
-      assignedTo: "Lisa Park",
-      department: "Sanitation",
-      completion: "1/29/2024",
-      status: "Acknowledged",
-      priority: "Low"
-    }
-  ];
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return reports;
+    return reports.filter(r =>
+      r.title.toLowerCase().includes(q) ||
+      r.location.toLowerCase().includes(q) ||
+      r.department.toLowerCase().includes(q) ||
+      r.status.toLowerCase().includes(q) ||
+      r.priority.toLowerCase().includes(q)
+    );
+  }, [reports, searchQuery]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -58,14 +36,31 @@ const ReportsSection = () => {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
+      case 'Critical':
+        return 'text-red-600 font-bold';
       case 'High':
-        return 'text-red-600';
+        return 'text-orange-600 font-semibold';
       case 'Medium':
-        return 'text-orange-600';
+        return 'text-yellow-600';
       case 'Low':
         return 'text-green-600';
       default:
         return 'text-muted-foreground';
+    }
+  };
+
+  const getPriorityBadgeColor = (priority: string) => {
+    switch (priority) {
+      case 'Critical':
+        return 'bg-red-600 hover:bg-red-700';
+      case 'High':
+        return 'bg-orange-500 hover:bg-orange-600';
+      case 'Medium':
+        return 'bg-yellow-500 hover:bg-yellow-600';
+      case 'Low':
+        return 'bg-green-500 hover:bg-green-600';
+      default:
+        return 'bg-muted hover:bg-muted/80';
     }
   };
 
@@ -88,16 +83,14 @@ const ReportsSection = () => {
         </Button>
       </div>
 
-      {/* Reports Table */}
+      {/* Reports List (from users) */}
       <div className="space-y-4">
-        {reports.map((report) => (
+        {filtered.map((report) => (
           <div key={report.id} className="bg-white border rounded-lg p-6 space-y-4">
             <div className="flex items-start justify-between">
               <div className="space-y-2">
                 <h3 className="font-semibold text-lg">{report.title}</h3>
-                <p className="text-sm text-muted-foreground">
-                  Report ID: {report.id} • {report.department}
-                </p>
+                <p className="text-sm text-muted-foreground">Report ID: {report.reportId} • {report.department}</p>
                 <p className="text-sm text-muted-foreground">📍 {report.location}</p>
               </div>
               <div className="flex items-center gap-2">
@@ -113,16 +106,16 @@ const ReportsSection = () => {
                 <p className="text-muted-foreground">{report.reporter}</p>
               </div>
               <div>
-                <p className="font-medium">Assigned To</p>
-                <p className="text-muted-foreground">{report.assignedTo}</p>
+                <p className="font-medium">Submitted</p>
+                <p className="text-muted-foreground">{report.date}</p>
               </div>
               <div>
                 <p className="font-medium">Department</p>
                 <p className="text-muted-foreground">{report.department}</p>
               </div>
               <div>
-                <p className="font-medium">Est. Completion</p>
-                <p className="text-muted-foreground">{report.completion}</p>
+                <p className="font-medium">Priority</p>
+                <p className="text-muted-foreground">{report.priority}</p>
               </div>
             </div>
 
@@ -130,13 +123,36 @@ const ReportsSection = () => {
               <Badge className={`${getStatusColor(report.status)} text-white`}>
                 {report.status}
               </Badge>
-              <Badge variant="outline" className={getPriorityColor(report.priority)}>
-                {report.priority}
+              <Badge className={`${getPriorityBadgeColor(report.priority)} text-white border-0`}>
+                🤖 {report.priority} Priority
               </Badge>
               <Button variant="outline" size="sm" className="text-xs">
                 Update Status
               </Button>
             </div>
+
+            {/* Media */}
+            {(report.imageUrl || (report.attachments && report.attachments.length)) && (
+              <div className="pt-3 border-t">
+                <p className="text-xs font-medium mb-2">Submitted Media</p>
+                <div className="flex flex-wrap gap-3">
+                  {report.imageUrl && (
+                    <img src={report.imageUrl} alt="attachment" className="h-20 w-20 object-cover rounded border" />
+                  )}
+                  {report.attachments?.map((a, i) => (
+                    a.type.startsWith('audio/') ? (
+                      <audio key={i} controls className="h-10">
+                        <source src={a.url} type={a.type} />
+                      </audio>
+                    ) : (
+                      <a key={i} href={a.url} target="_blank" rel="noreferrer" className="text-xs underline text-civic-blue">
+                        {a.name}
+                      </a>
+                    )
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -25,21 +25,16 @@ const InteractiveMap = ({
   const [selectedIssue, setSelectedIssue] = useState<Report | null>(null);
   const getMarkerColor = (priority: string) => {
     switch (priority) {
-      case 'Urgent':
-        return '#dc2626';
-      // red
+      case 'Critical':
+        return '#dc2626'; // red
       case 'High':
-        return '#ea580c';
-      // orange
+        return '#ea580c'; // orange
       case 'Medium':
-        return '#2563eb';
-      // blue
+        return '#eab308'; // yellow
       case 'Low':
-        return '#16a34a';
-      // green
+        return '#16a34a'; // green
       default:
-        return '#6b7280';
-      // gray
+        return '#6b7280'; // gray
     }
   };
   const getStatusColor = (status: string) => {
@@ -56,16 +51,31 @@ const InteractiveMap = ({
   };
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'Urgent':
-        return 'text-red-600';
+      case 'Critical':
+        return 'text-red-600 font-bold';
       case 'High':
-        return 'text-orange-600';
+        return 'text-orange-600 font-semibold';
       case 'Medium':
-        return 'text-blue-600';
+        return 'text-yellow-600';
       case 'Low':
         return 'text-green-600';
       default:
         return 'text-muted-foreground';
+    }
+  };
+
+  const getPriorityBadgeColor = (priority: string) => {
+    switch (priority) {
+      case 'Critical':
+        return 'bg-red-600 hover:bg-red-700';
+      case 'High':
+        return 'bg-orange-500 hover:bg-orange-600';
+      case 'Medium':
+        return 'bg-yellow-500 hover:bg-yellow-600';
+      case 'Low':
+        return 'bg-green-500 hover:bg-green-600';
+      default:
+        return 'bg-muted hover:bg-muted/80';
     }
   };
   useEffect(() => {
@@ -147,8 +157,8 @@ const InteractiveMap = ({
                 <Badge className={`${getStatusColor(selectedIssue.status)} text-white text-xs`}>
                   {selectedIssue.status}
                 </Badge>
-                <Badge variant="outline" className={`${getPriorityColor(selectedIssue.priority)} text-xs`}>
-                  {selectedIssue.priority}
+                <Badge className={`${getPriorityBadgeColor(selectedIssue.priority)} text-white border-0 text-xs`}>
+                  🤖 {selectedIssue.priority}
                 </Badge>
               </div>
 
@@ -179,11 +189,28 @@ const InteractiveMap = ({
                 </p>
               </div>
 
-              {/* Actions */}
-              <div className="flex gap-2 pt-2">
-                
-                
-              </div>
+              {/* Media */}
+              {(selectedIssue.imageUrl || (selectedIssue.attachments && selectedIssue.attachments.length)) && (
+                <div className="pt-2 border-t space-y-2">
+                  <p className="text-xs font-medium">Submitted Media</p>
+                  <div className="flex flex-wrap gap-3">
+                    {selectedIssue.imageUrl && (
+                      <img src={selectedIssue.imageUrl} alt="attachment" className="h-16 w-16 object-cover rounded border" />
+                    )}
+                    {selectedIssue.attachments?.map((a, i) => (
+                      a.type?.startsWith('audio/') ? (
+                        <audio key={i} controls className="h-8">
+                          <source src={a.url} type={a.type} />
+                        </audio>
+                      ) : (
+                        <a key={i} href={a.url} target="_blank" rel="noreferrer" className="text-xs underline text-civic-blue">
+                          {a.name}
+                        </a>
+                      )
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>}

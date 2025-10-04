@@ -5,9 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useNavigate } from "react-router-dom";
 import { Plus, Clock, CheckCircle, MapPin, Calendar, Building2, User, LogOut, Map, FileText, Camera, Upload, Trophy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { mockReports } from "@/data/mockReports";
+import { useReports } from "@/hooks/useReports";
 import { Leaderboard } from "@/components/Leaderboard";
 const UserDashboard = () => {
   const navigate = useNavigate();
@@ -22,8 +23,8 @@ const UserDashboard = () => {
     reportId: null
   });
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const { reports } = useReports();
   const [selectedReport, setSelectedReport] = useState<typeof reports[0] | null>(null);
-  const reports = mockReports;
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'Resolved':
@@ -99,6 +100,22 @@ const UserDashboard = () => {
     resolved: reports.filter(r => r.status === 'Resolved').length,
     total: reports.length
   };
+  const [userLocation, setUserLocation] = useState<string>("");
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const { latitude, longitude } = pos.coords;
+      try {
+        const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+        const data = await response.json();
+        const address = data.locality || data.city || data.principalSubdivision || 'Unknown location';
+        const fullAddress = `${address}, ${data.countryName || ''}`;
+        setUserLocation(`${fullAddress} (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`);
+      } catch {
+        setUserLocation(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
+      }
+    });
+  }, []);
   return <div className="min-h-screen bg-background page-transition">
       {/* Header */}
       <header className="border-b bg-card animate-slide-up">
@@ -184,6 +201,21 @@ const UserDashboard = () => {
           </Card>
         </div>
 
+        {/* User Location */}
+        <Card className="shadow-card mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5 text-civic-blue" />
+              Your Current Location
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              {userLocation || 'Fetching your location...'}
+            </p>
+          </CardContent>
+        </Card>
+
         {/* Tabs */}
         <Tabs defaultValue="reports" className="space-y-6">
           <TabsList>
@@ -262,24 +294,7 @@ const UserDashboard = () => {
             <Leaderboard />
           </TabsContent>
 
-          <TabsContent value="map">
-            <Card className="shadow-card">
-              <CardHeader>
-                <CardTitle>Issue Locations</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-96 bg-civic-gray rounded-lg flex items-center justify-center">
-                  <div className="text-center">
-                    <Map className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                    <p className="text-muted-foreground">Interactive map will be integrated here</p>
-                    <p className="text-sm text-muted-foreground mt-2">
-                      View all your reported issues on the map
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+          
         </Tabs>
       </div>
 

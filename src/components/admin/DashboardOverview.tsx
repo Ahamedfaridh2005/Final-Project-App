@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Clock, CheckCircle } from "lucide-react";
 import { useCountUp } from "@/hooks/useCountUp";
-import { mockReports } from "@/data/mockReports";
+import { useReports } from "@/hooks/useReports";
 
 const DashboardOverview = () => {
   const activeReports = useCountUp({ end: 41, duration: 2000 });
@@ -17,7 +17,8 @@ const DashboardOverview = () => {
     { label: "Satisfaction", value: satisfaction, suffix: "%", subtext: "↑ 2% from last month", color: "text-civic-blue" }
   ];
 
-  const recentReports = mockReports.slice(0, 3);
+  const { reports } = useReports();
+  const recentReports = reports.slice(0, 3);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -29,6 +30,21 @@ const DashboardOverview = () => {
         return 'bg-civic-orange';
       default:
         return 'bg-muted';
+    }
+  };
+
+  const getPriorityIndicator = (priority: string) => {
+    switch (priority) {
+      case 'Critical':
+        return '🔴';
+      case 'High':
+        return '🟠';
+      case 'Medium':
+        return '🟡';
+      case 'Low':
+        return '🟢';
+      default:
+        return '⚪';
     }
   };
 
@@ -68,9 +84,13 @@ const DashboardOverview = () => {
           <CardContent className="space-y-4">
             {recentReports.map((report) => (
               <div key={report.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
-                <div className="space-y-1">
-                  <p className="font-medium text-sm">{report.title}</p>
+                <div className="space-y-1 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm">{getPriorityIndicator(report.priority)}</span>
+                    <p className="font-medium text-sm">{report.category}: {report.title}</p>
+                  </div>
                   <p className="text-xs text-muted-foreground">{report.location}</p>
+                  <p className="text-xs text-muted-foreground">🤖 AI Priority: {report.priority}</p>
                 </div>
                 <Badge className={`${getStatusColor(report.status)} text-white text-xs`}>
                   {report.status}

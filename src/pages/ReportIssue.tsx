@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,13 @@ import {
   Pause
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useReports } from "@/hooks/useReports";
+import { supabase } from "@/lib/supabaseClient";
+import { huggingFaceService, classifyUrgencyByKeywords } from "@/lib/huggingFaceService";
+import { duplicateDetectionService, type IssueReport } from "@/lib/duplicateDetectionService";
+import { imageAnalysisService } from "@/lib/imageAnalysisService";
+import { advancedDuplicateDetectionSystemFallback } from "@/lib/advancedDuplicateDetectionFallback";
+import { preSaveDuplicateDetectionSystem } from "@/lib/preSaveDuplicateDetection";
 
 type Attachment = {
   id: string;
@@ -31,6 +38,7 @@ type Attachment = {
 
 const ReportIssue = () => {
   const navigate = useNavigate();
+  const { addReport } = useReports();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isRecording, setIsRecording] = useState(false);
@@ -44,17 +52,385 @@ const ReportIssue = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    const title = String(formData.get('title') || '').trim();
+    const description = String(formData.get('description') || '').trim();
+    const locationText = String(formData.get('location') || '').trim();
+    const category = String(formData.get('category') || 'Other');
+    const department = inferDepartmentFromCategory(category);
+
+    let { lat, lng } = extractCoords(locationText);
+
+    // If coordinates are missing, try forward geocoding from the address
+    if ((lat === 0 && lng === 0) && locationText) {
+      try {
+        const q = encodeURIComponent(locationText);
+        const resp = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`);
+        const results = await resp.json();
+        if (Array.isArray(results) && results.length > 0) {
+          lat = parseFloat(results[0].lat);
+          lng = parseFloat(results[0].lon);
+        }
+      } catch {}
+    }
+
+    // Enhanced AI-powered analysis pipeline
+    let priority = 'Medium'; // Default fallback
+    const fullText = `${title}. ${description}. Category: ${category}`;
     
-    // Simulate form submission
-    setTimeout(() => {
+    // Step 1: Pre-Save Duplicate Detection (Prevents Database Insertion)
+    let duplicateResult = null;
+    const firstImage = attachments.find(a => a.type.startsWith('image/'));
+    
+    try {
+      toast({
+        title: "🔍 Pre-Save Duplicate Detection",
+        description: "Checking existing reports before saving to database...",
+      });
+
+      // Get existing reports for duplicate detection
+      const existingReports = await getExistingReports();
+      console.log(`📊 Found ${existingReports.length} existing reports for duplicate detection`);
+
+      // Use the pre-save duplicate detection system
+      const preSaveResult = await preSaveDuplicateDetectionSystem.checkForDuplicates(
+        {
+          title,
+          description,
+          category,
+          location: locationText,
+          lat,
+          lng,
+          priority: 'Medium' // Will be updated later
+        },
+        existingReports,
+        firstImage?.file
+      );
+
+      if (preSaveResult.isDuplicate) {
+        // Show detailed duplicate information with 3-step analysis
+        const locationCheck = preSaveResult.checks.locationCheck;
+        const textCheck = preSaveResult.checks.textSimilarityCheck;
+        const imageCheck = preSaveResult.checks.imageSimilarityCheck;
+        
+        const duplicateDetails = `
+🚨 PRE-SAVE DUPLICATE DETECTION RESULTS:
+
+📍 Step 1 - Location Check: ${locationCheck.passed ? 'PASSED' : 'FAILED'}
+   ${locationCheck.isExactMatch ? '🎯 EXACT COORDINATE MATCH' : `Distance: ${Math.round(locationCheck.distance)}m`} (threshold: 30m)
+   New: (${locationCheck.coordinates.new.lat}, ${locationCheck.coordinates.new.lng})
+   Existing: (${locationCheck.coordinates.existing.lat}, ${locationCheck.coordinates.existing.lng})
+
+📝 Step 2 - Text Similarity: ${textCheck.passed ? 'PASSED' : 'FAILED'}
+   Similarity: ${Math.round(textCheck.similarity * 100)}% (threshold: 80%)
+   Title: ${Math.round(textCheck.titleSimilarity * 100)}%
+   Description: ${Math.round(textCheck.descriptionSimilarity * 100)}%
+
+${imageCheck ? `🖼️ Step 3 - Image Similarity: ${imageCheck.passed ? 'PASSED' : 'FAILED'}
+   Similarity: ${Math.round(imageCheck.similarity * 100)}% (threshold: 80%)` : '🖼️ Step 3 - Image Similarity: SKIPPED (no image provided)'}
+
+Overall Confidence: ${Math.round(preSaveResult.confidence * 100)}%
+
+${preSaveResult.matchedReport ? 
+  `Matched Report: #${preSaveResult.matchedReport.id} - "${preSaveResult.matchedReport.title}"` : 
+  'No specific match found'}
+
+⚠️ DECISION: ${preSaveResult.shouldSave ? 'SAVE TO DATABASE' : 'DO NOT SAVE - DUPLICATE DETECTED'}
+}`;
+        
+        toast({
+          title: "🚨 DUPLICATE ISSUE DETECTED!",
+          description: `Pre-save analysis detected duplicate with ${Math.round(preSaveResult.confidence * 100)}% confidence. Database insertion prevented.`,
+          variant: "destructive",
+        });
+        
+        // Show detailed confirmation dialog
+        const shouldContinue = window.confirm(
+          `🚨 PRE-SAVE DUPLICATE DETECTION ALERT!\n\n` +
+          duplicateDetails + `\n\n` +
+          `Reasoning: ${preSaveResult.reasoning}\n\n` +
+          `This report will NOT be saved to the database.\n` +
+          `Do you want to proceed anyway? (Not recommended)`
+        );
+        
+        if (!shouldContinue) {
+          setIsSubmitting(false);
+          toast({
+            title: "Submission Cancelled",
+            description: "Duplicate detected. Report not saved to database.",
+            variant: "destructive",
+          });
+          return;
+        }
+      } else {
+        toast({
+          title: "✅ No Duplicates Found",
+          description: "Pre-save analysis confirms this is a unique issue. Proceeding to save.",
+        });
+      }
+
+      duplicateResult = preSaveResult;
+    } catch (error) {
+      console.error('Pre-save duplicate detection failed:', error);
+      toast({
+        title: "Pre-Save Duplicate Check Failed",
+        description: "Could not perform duplicate detection. Proceeding with caution.",
+        variant: "destructive",
+      });
+    }
+
+    // Step 2: Image Analysis (if image is present)
+    let imageAnalysisResult = null;
+    if (firstImage) {
+      try {
+        toast({
+          title: "Analyzing Image",
+          description: "Checking image authenticity and relevance...",
+        });
+
+        imageAnalysisResult = await imageAnalysisService.analyzeImage(firstImage.file, category);
+
+        if (imageAnalysisResult.isAIGenerated) {
+          toast({
+            title: "⚠️ AI-Generated Image Detected",
+            description: `Image appears to be AI-generated (${Math.round(imageAnalysisResult.confidence * 100)}% confidence). Please use a real photo.`,
+            variant: "destructive",
+          });
+          
+          const shouldContinue = window.confirm(
+            `The uploaded image appears to be AI-generated (${Math.round(imageAnalysisResult.confidence * 100)}% confidence). Do you want to continue with this image?`
+          );
+          
+          if (!shouldContinue) {
+            setIsSubmitting(false);
+            return;
+          }
+        }
+
+        if (!imageAnalysisResult.isRelevant) {
+          toast({
+            title: "⚠️ Image Relevance Warning",
+            description: `Image may not be relevant to ${category} issue (${Math.round(imageAnalysisResult.relevanceScore * 100)}% relevance). ${imageAnalysisResult.reasoning}`,
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "✅ Image Analysis Complete",
+            description: `Image is relevant to ${category} issue (${Math.round(imageAnalysisResult.relevanceScore * 100)}% relevance).`,
+          });
+        }
+      } catch (error) {
+        console.error('Image analysis failed:', error);
+        toast({
+          title: "Image Analysis Failed",
+          description: "Could not analyze image, proceeding with submission.",
+          variant: "destructive",
+        });
+      }
+    }
+
+    // Step 3: Check if we should proceed with saving (duplicate detection result)
+    if (duplicateResult && !duplicateResult.shouldSave) {
+      console.log('🚨 Duplicate detected - preventing database insertion');
       setIsSubmitting(false);
       toast({
-        title: "Report Submitted Successfully",
-        description: "Your issue has been reported and will be reviewed by the relevant authorities.",
+        title: "🚨 Duplicate Detected",
+        description: "This issue has already been reported. Database insertion prevented.",
+        variant: "destructive",
       });
-      navigate('/dashboard');
-    }, 2000);
+      return;
+    }
+
+    // Step 4: Enhanced Urgency Classification with Tokenization
+    if (huggingFaceService) {
+      try {
+        toast({
+          title: "Analyzing Report",
+          description: "AI is determining urgency level with advanced tokenization...",
+        });
+
+        // Use enhanced classification with category and title context
+        const classification = await huggingFaceService.classifyUrgencyWithCategory(fullText, category, title);
+        priority = classification.urgency;
+
+        const confidencePercent = Math.round(classification.confidence * 100);
+        const priorityEmoji = {
+          'Critical': '🔴',
+          'High': '🟠', 
+          'Medium': '🟡',
+          'Low': '🟢'
+        }[classification.urgency] || '⚪';
+
+        const factorsText = classification.factors?.slice(0, 2).join(', ') || '';
+        const reasoningText = classification.reasoning ? ` (${classification.reasoning})` : '';
+
+        toast({
+          title: "🎯 AI Analysis Complete",
+          description: `${priorityEmoji} Classified as ${classification.urgency} priority (${confidencePercent}% confidence)${reasoningText}`,
+        });
+
+        console.log('🎯 Enhanced classification details:', {
+          urgency: classification.urgency,
+          confidence: classification.confidence,
+          reasoning: classification.reasoning,
+          factors: classification.factors,
+          tokenAnalysis: classification.wordAnalysis,
+          duplicateResult,
+          imageAnalysisResult
+        });
+      } catch (error) {
+        console.error('Error classifying urgency:', error);
+        // Fallback to enhanced keyword-based classification
+        const fallbackClassification = classifyUrgencyByKeywords(fullText, category, title);
+        priority = fallbackClassification.urgency;
+        
+        const priorityEmoji = {
+          'Critical': '🔴',
+          'High': '🟠', 
+          'Medium': '🟡',
+          'Low': '🟢'
+        }[fallbackClassification.urgency] || '⚪';
+
+        toast({
+          title: "Enhanced Keyword Analysis",
+          description: `${priorityEmoji} Classified as ${fallbackClassification.urgency} priority using category-specific rules`,
+        });
+
+        console.log('🔄 Fallback classification details:', {
+          urgency: fallbackClassification.urgency,
+          confidence: fallbackClassification.confidence,
+          factors: fallbackClassification.factors
+        });
+      }
+    } else {
+      // Use enhanced keyword-based classification when Hugging Face API is not available
+      console.log('🤖 Hugging Face API not available, using enhanced keyword-based classification');
+      const classification = classifyUrgencyByKeywords(fullText, category, title);
+      priority = classification.urgency;
+
+      const confidencePercent = Math.round(classification.confidence * 100);
+      const priorityEmoji = {
+        'Critical': '🔴',
+        'High': '🟠', 
+        'Medium': '🟡',
+        'Low': '🟢'
+      }[classification.urgency] || '⚪';
+
+      toast({
+        title: "Smart Category-Based Classification",
+        description: `${priorityEmoji} Classified as ${classification.urgency} priority (${confidencePercent}% confidence)`,
+      });
+
+      console.log('📊 Enhanced classification details:', {
+        category,
+        title,
+        urgency: classification.urgency,
+        confidence: classification.confidence,
+        factors: classification.factors
+      });
+    }
+
+    let imageUrl: string | null = null;
+    // If there is a single image attachment, upload it
+    const imageAttachment = attachments.find(a => a.type.startsWith('image/'));
+    if (imageAttachment && supabase) {
+      try {
+        const fileExt = imageAttachment.file.name.split('.').pop();
+        const filePath = `reports/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
+        const { data: uploadData, error: uploadError } = await supabase.storage.from('attachments').upload(filePath, imageAttachment.file, { upsert: false });
+        if (uploadError) throw uploadError;
+        const { data } = supabase.storage.from('attachments').getPublicUrl(uploadData.path);
+        imageUrl = data.publicUrl;
+      } catch {}
+    }
+
+    await addReport({
+      title,
+      description,
+      location: locationText,
+      category,
+      department,
+      priority,
+      lat,
+      lng,
+      imageUrl,
+      attachments: attachments.map((a) => ({ name: a.name, type: a.type, url: a.url }))
+    });
+
+    setIsSubmitting(false);
+    toast({
+      title: "Report Submitted Successfully",
+      description: "Your issue has been reported and will be reviewed by the relevant authorities.",
+    });
+    navigate('/dashboard');
   };
+
+  const extractCoords = (text: string): { lat: number; lng: number } => {
+    const match = text.match(/([+-]?[0-9]*\.?[0-9]+),\s*([+-]?[0-9]*\.?[0-9]+)/);
+    if (match) {
+      return { lat: parseFloat(match[1]), lng: parseFloat(match[2]) };
+    }
+    // Fallback to 0,0 if not provided
+    return { lat: 0, lng: 0 };
+  };
+
+  const inferDepartmentFromCategory = (category: string): string => {
+    switch (category.toLowerCase()) {
+      case 'road':
+      case 'roads':
+        return 'Transportation';
+      case 'lighting':
+        return 'Public Works';
+      case 'sanitation':
+        return 'Waste Management';
+      case 'water':
+        return 'Water Supply';
+      case 'drainage':
+        return 'Drainage';
+      case 'parks':
+        return 'Parks & Recreation';
+      case 'traffic':
+        return 'Traffic Management';
+      default:
+        return 'Public Works';
+    }
+  };
+
+  // Helper method to get existing reports for duplicate detection
+  const getExistingReports = async (): Promise<IssueReport[]> => {
+    try {
+      if (!supabase) return [];
+      
+      const { data, error } = await supabase
+        .from('reports')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100); // Get recent 100 reports for duplicate detection
+      
+      if (error) {
+        console.error('Error fetching existing reports:', error);
+        return [];
+      }
+      
+      return data?.map(report => ({
+        id: report.id,
+        title: report.title,
+        description: report.description,
+        category: report.category,
+        location: report.location,
+        lat: report.lat,
+        lng: report.lng,
+        imageUrl: report.image_url,
+        createdAt: report.created_at,
+        priority: report.priority
+      })) || [];
+    } catch (error) {
+      console.error('Error in getExistingReports:', error);
+      return [];
+    }
+  };
+
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -309,6 +685,12 @@ const ReportIssue = () => {
     );
   };
 
+  // Try to auto-detect current location on load
+  useEffect(() => {
+    handleLocationDetection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -346,46 +728,30 @@ const ReportIssue = () => {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="category">Issue Category</Label>
-                    <Select required>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select category" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="road">Road Maintenance</SelectItem>
-                        <SelectItem value="lighting">Street Lighting</SelectItem>
-                        <SelectItem value="sanitation">Waste Management</SelectItem>
-                        <SelectItem value="water">Water Supply</SelectItem>
-                        <SelectItem value="drainage">Drainage</SelectItem>
-                        <SelectItem value="parks">Parks & Recreation</SelectItem>
-                        <SelectItem value="traffic">Traffic</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="urgency">Urgency Level</Label>
-                    <Select required>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select urgency" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                        <SelectItem value="critical">Critical</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="space-y-2">
+                  <Label htmlFor="category">Issue Category</Label>
+                  <Select name="category" required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="road">Road Maintenance</SelectItem>
+                      <SelectItem value="lighting">Street Lighting</SelectItem>
+                      <SelectItem value="sanitation">Waste Management</SelectItem>
+                      <SelectItem value="water">Water Supply</SelectItem>
+                      <SelectItem value="drainage">Drainage</SelectItem>
+                      <SelectItem value="parks">Parks & Recreation</SelectItem>
+                      <SelectItem value="traffic">Traffic</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="title">Issue Title</Label>
                   <Input 
                     id="title"
+                    name="title"
                     placeholder="Brief description of the issue"
                     required 
                   />
@@ -395,6 +761,7 @@ const ReportIssue = () => {
                   <Label htmlFor="description">Detailed Description</Label>
                   <Textarea 
                     id="description"
+                    name="description"
                     placeholder="Provide more details about the issue..."
                     rows={4}
                     required 
@@ -406,6 +773,7 @@ const ReportIssue = () => {
                   <div className="flex gap-2">
                     <Input 
                       id="location"
+                      name="location"
                       placeholder="Getting location..."
                       required 
                       className="flex-1"

@@ -10,7 +10,14 @@ import Auth from "./pages/Auth";
 import UserDashboard from "./pages/UserDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import ReportIssue from "./pages/ReportIssue";
+import TestClassification from "./pages/TestClassification";
+import TestAdvancedFeatures from "./pages/TestAdvancedFeatures";
+import TestDuplicateDetection from "./pages/TestDuplicateDetection";
+import TestAdvancedDuplicateDetection from "./pages/TestAdvancedDuplicateDetection";
+import TestExactDuplicateScenario from "./pages/TestExactDuplicateScenario";
+import TestPreSaveDuplicateDetection from "./pages/TestPreSaveDuplicateDetection";
 import NotFound from "./pages/NotFound";
+import { ReportsProvider } from "@/hooks/useReports";
 
 const queryClient = new QueryClient();
 
@@ -39,17 +46,25 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/dashboard" element={<UserDashboard />} />
-            <Route path="/admin" element={<AdminDashboard />} />
-            <Route path="/report" element={<ReportIssue />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
+        <ReportsProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/dashboard" element={<UserDashboard />} />
+              <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/report" element={<ReportIssue />} />
+              <Route path="/test-classification" element={<TestClassification />} />
+              <Route path="/test-advanced" element={<TestAdvancedFeatures />} />
+              <Route path="/test-duplicates" element={<TestDuplicateDetection />} />
+              <Route path="/test-advanced-duplicates" element={<TestAdvancedDuplicateDetection />} />
+              <Route path="/test-exact-duplicate" element={<TestExactDuplicateScenario />} />
+              <Route path="/test-presave-duplicates" element={<TestPreSaveDuplicateDetection />} />
+              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </ReportsProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );
