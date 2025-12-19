@@ -255,3 +255,26 @@ The duplicate detection system is now fully functional and will properly detect 
 
 The system will now properly intimate users when issues have already been reported, preventing the duplicate submissions you experienced.
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

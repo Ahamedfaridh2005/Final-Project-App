@@ -327,12 +327,7 @@ const TEXT_SIMILARITY_WEIGHTS = {
 };
 ```
 
-### Environment Variables
-
-```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_key
-```
+> Note: Supabase has been removed from this project. Replace any references to `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` with your own backend configuration if you wire this to a real database.
 
 ## 📈 Performance Metrics
 
@@ -384,4 +379,27 @@ The Advanced Duplicate Detection System successfully implements the exact specif
 - ✅ **Production Ready** integration with existing workflow
 
 The system effectively prevents duplicate issue reports while providing detailed analysis and user-friendly feedback. The fallback implementation ensures robust performance even without external AI model dependencies.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

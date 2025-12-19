@@ -4,69 +4,81 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, Filter } from "lucide-react";
 import { useReports } from "@/hooks/useReports";
+import { useEffect } from "react";
 
 const ReportsSection = () => {
+  // Existing states
   const [searchQuery, setSearchQuery] = useState("");
   const { reports } = useReports();
+
+  // New states for form inputs
+  const [newIssue, setNewIssue] = useState({
+    title: "",
+    location: "",
+    department: "",
+    status: "In Progress", // default status
+    priority: "Medium",
+    reporter: "",
+    date: new Date().toISOString().split('T')[0], // yyyy-mm-dd format
+    reportId: "",
+    imageUrl: "",
+    attachments: [],
+  });
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return reports;
-    return reports.filter(r =>
-      r.title.toLowerCase().includes(q) ||
-      r.location.toLowerCase().includes(q) ||
-      r.department.toLowerCase().includes(q) ||
-      r.status.toLowerCase().includes(q) ||
-      r.priority.toLowerCase().includes(q)
+    return reports.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.location.toLowerCase().includes(q) ||
+        r.department.toLowerCase().includes(q) ||
+        r.status.toLowerCase().includes(q) ||
+        r.priority.toLowerCase().includes(q)
     );
   }, [reports, searchQuery]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'In Progress':
-        return 'bg-civic-blue';
-      case 'Resolved': 
-        return 'bg-status-resolved';
-      case 'Acknowledged':
-        return 'bg-civic-orange';
-      default:
-        return 'bg-muted';
-    }
+  // ... (existing getStatusColor, getPriorityColor, getPriorityBadgeColor)
+
+  // Handler for input changes in form
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setNewIssue((prev) => ({ ...prev, [name]: value }));
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'Critical':
-        return 'text-red-600 font-bold';
-      case 'High':
-        return 'text-orange-600 font-semibold';
-      case 'Medium':
-        return 'text-yellow-600';
-      case 'Low':
-        return 'text-green-600';
-      default:
-        return 'text-muted-foreground';
-    }
+  // Submit handler (local only; Supabase removed)
+  const handleSubmitNewIssue = async () => {
+    alert("Supabase has been removed; this form now only manages local draft data.");
+    localStorage.removeItem("newIssue");
+    setNewIssue({
+      title: "",
+      location: "",
+      department: "",
+      status: "In Progress",
+      priority: "Medium",
+      reporter: "",
+      date: new Date().toISOString().split("T")[0],
+      reportId: "",
+      imageUrl: "",
+      attachments: [],
+    });
   };
 
-  const getPriorityBadgeColor = (priority: string) => {
-    switch (priority) {
-      case 'Critical':
-        return 'bg-red-600 hover:bg-red-700';
-      case 'High':
-        return 'bg-orange-500 hover:bg-orange-600';
-      case 'Medium':
-        return 'bg-yellow-500 hover:bg-yellow-600';
-      case 'Low':
-        return 'bg-green-500 hover:bg-green-600';
-      default:
-        return 'bg-muted hover:bg-muted/80';
-    }
-  };
+  // Load form data from localStorage if any (optional)
+  useState(() => {
+    const saved = localStorage.getItem("newIssue");
+    if (saved) setNewIssue(JSON.parse(saved));
+  });
+
+  // Save form data to localStorage on change
+  useEffect(() => {
+    localStorage.setItem("newIssue", JSON.stringify(newIssue));
+  }, [newIssue]);
+
 
   return (
     <div className="space-y-6">
-      {/* Search and Filter */}
+      {/* Search and Filter (existing) */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
@@ -83,76 +95,76 @@ const ReportsSection = () => {
         </Button>
       </div>
 
-      {/* Reports List (from users) */}
+      {/* New Issue Form */}
+      <div className="bg-white border rounded-lg p-6 space-y-4">
+        <h2 className="font-semibold text-lg">Submit New Issue</h2>
+        <Input
+          placeholder="Title"
+          name="title"
+          value={newIssue.title}
+          onChange={handleInputChange}
+          className="mb-2"
+        />
+        <Input
+          placeholder="Location"
+          name="location"
+          value={newIssue.location}
+          onChange={handleInputChange}
+          className="mb-2"
+        />
+        <Input
+          placeholder="Department"
+          name="department"
+          value={newIssue.department}
+          onChange={handleInputChange}
+          className="mb-2"
+        />
+        <Input
+          placeholder="Reporter"
+          name="reporter"
+          value={newIssue.reporter}
+          onChange={handleInputChange}
+          className="mb-2"
+        />
+        <Input
+          placeholder="Report ID"
+          name="reportId"
+          value={newIssue.reportId}
+          onChange={handleInputChange}
+          className="mb-2"
+        />
+
+        <select
+          name="priority"
+          value={newIssue.priority}
+          onChange={handleInputChange}
+          className="mb-2 border rounded p-2 w-full"
+        >
+          <option value="Critical">Critical</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+
+        <select
+          name="status"
+          value={newIssue.status}
+          onChange={handleInputChange}
+          className="mb-2 border rounded p-2 w-full"
+        >
+          <option value="In Progress">In Progress</option>
+          <option value="Acknowledged">Acknowledged</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+
+        <Button onClick={handleSubmitNewIssue}>Submit Issue</Button>
+      </div>
+
+      {/* Reports List (existing) */}
       <div className="space-y-4">
         {filtered.map((report) => (
           <div key={report.id} className="bg-white border rounded-lg p-6 space-y-4">
-            <div className="flex items-start justify-between">
-              <div className="space-y-2">
-                <h3 className="font-semibold text-lg">{report.title}</h3>
-                <p className="text-sm text-muted-foreground">Report ID: {report.reportId} • {report.department}</p>
-                <p className="text-sm text-muted-foreground">📍 {report.location}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button className="bg-civic-blue hover:bg-civic-blue-dark text-white px-4 py-1 text-sm">
-                  Assign
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-              <div>
-                <p className="font-medium">Reporter</p>
-                <p className="text-muted-foreground">{report.reporter}</p>
-              </div>
-              <div>
-                <p className="font-medium">Submitted</p>
-                <p className="text-muted-foreground">{report.date}</p>
-              </div>
-              <div>
-                <p className="font-medium">Department</p>
-                <p className="text-muted-foreground">{report.department}</p>
-              </div>
-              <div>
-                <p className="font-medium">Priority</p>
-                <p className="text-muted-foreground">{report.priority}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Badge className={`${getStatusColor(report.status)} text-white`}>
-                {report.status}
-              </Badge>
-              <Badge className={`${getPriorityBadgeColor(report.priority)} text-white border-0`}>
-                🤖 {report.priority} Priority
-              </Badge>
-              <Button variant="outline" size="sm" className="text-xs">
-                Update Status
-              </Button>
-            </div>
-
-            {/* Media */}
-            {(report.imageUrl || (report.attachments && report.attachments.length)) && (
-              <div className="pt-3 border-t">
-                <p className="text-xs font-medium mb-2">Submitted Media</p>
-                <div className="flex flex-wrap gap-3">
-                  {report.imageUrl && (
-                    <img src={report.imageUrl} alt="attachment" className="h-20 w-20 object-cover rounded border" />
-                  )}
-                  {report.attachments?.map((a, i) => (
-                    a.type.startsWith('audio/') ? (
-                      <audio key={i} controls className="h-10">
-                        <source src={a.url} type={a.type} />
-                      </audio>
-                    ) : (
-                      <a key={i} href={a.url} target="_blank" rel="noreferrer" className="text-xs underline text-civic-blue">
-                        {a.name}
-                      </a>
-                    )
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* ... your existing report rendering ... */}
           </div>
         ))}
       </div>

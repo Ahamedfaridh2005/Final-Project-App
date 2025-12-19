@@ -1,13 +1,28 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import InteractiveMap from "./InteractiveMap";
 import { useCountUp } from "@/hooks/useCountUp";
-import { mockReports } from "@/data/mockReports";
+import { useReports } from "@/hooks/useReports";
+import { useMemo } from "react";
 
 const CommunityMetrics = () => {
-  const reportsMonth = useCountUp({ end: 167, duration: 2500 });
-  const resolutionRate = useCountUp({ end: 89, duration: 2500 });
-  const avgResponseTime = useCountUp({ end: 2.1, duration: 2500, decimals: 1 });
-  const urgentIssues = useCountUp({ end: 12, duration: 2500 });
+  const { reports } = useReports();
+
+  const { totalReports, resolvedRate, urgentCount } = useMemo(() => {
+    const total = reports.length;
+    if (total === 0) return { totalReports: 0, resolvedRate: 0, urgentCount: 0 };
+
+    const resolved = reports.filter(r => r.status === 'Resolved').length;
+    const urgent = reports.filter(r => r.priority === 'Urgent').length;
+    const rate = Math.round((resolved / total) * 100);
+
+    return { totalReports: total, resolvedRate: rate, urgentCount: urgent };
+  }, [reports]);
+
+  const reportsMonth = useCountUp({ end: totalReports, duration: 2000 });
+  const resolutionRate = useCountUp({ end: resolvedRate, duration: 2000 });
+  // Avg Response Time is hardcoded for now as it requires more complex date logic
+  const avgResponseTime = useCountUp({ end: 2.1, duration: 2000, decimals: 1 });
+  const urgentIssues = useCountUp({ end: urgentCount, duration: 2000 });
 
   const metrics = [
     { label: "Reports This Month", value: reportsMonth, suffix: "", color: "text-civic-blue" },

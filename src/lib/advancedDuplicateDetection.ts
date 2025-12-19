@@ -1,8 +1,6 @@
 // Advanced Duplicate Detection System
 // Implements the exact logic specified: Location (30m) → Text Similarity (80%) → Image Similarity (80%)
 
-import { createClient } from '@supabase/supabase-js';
-
 export interface AdvancedDuplicateResult {
   isDuplicate: boolean;
   confidence: number;
@@ -562,36 +560,9 @@ export class AdvancedDuplicateDetectionSystem {
   // Get existing reports from database
   private async getExistingReports(): Promise<IssueReport[]> {
     try {
-      // This would typically connect to your database
-      // For now, returning empty array - implement based on your database setup
-      const supabase = createClient(
-        import.meta.env.VITE_SUPABASE_URL || '',
-        import.meta.env.VITE_SUPABASE_ANON_KEY || ''
-      );
-      
-      const { data, error } = await supabase
-        .from('reports')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100); // Get recent 100 reports
-      
-      if (error) {
-        console.error('Error fetching existing reports:', error);
-        return [];
-      }
-      
-      return data?.map(report => ({
-        id: report.id,
-        title: report.title,
-        description: report.description,
-        category: report.category,
-        location: report.location,
-        lat: report.lat,
-        lng: report.lng,
-        imageUrl: report.image_url,
-        createdAt: report.created_at,
-        priority: report.priority
-      })) || [];
+      // Supabase has been removed. Plug your own data source here.
+      console.warn("getExistingReports called, but no database is configured. Returning empty list.");
+      return [];
     } catch (error) {
       console.error('Error in getExistingReports:', error);
       return [];
@@ -619,4 +590,27 @@ export class AdvancedDuplicateDetectionSystem {
 
 // Create singleton instance
 export const advancedDuplicateDetectionSystem = new AdvancedDuplicateDetectionSystem();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
